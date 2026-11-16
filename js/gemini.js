@@ -6,7 +6,6 @@
   const FILES_UPLOAD_URL = "https://generativelanguage.googleapis.com/upload/v1beta/files";
   const FILES_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
   const INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
-  const API_REVISION = "2026-05-20";
   const POLL_INTERVAL_MS = 2500;
   const MAX_POLL_ATTEMPTS = 48; // ~2 minutes
 
@@ -165,17 +164,27 @@
   }
 
   function extractTextFromInteraction(data) {
-    if (!data || !Array.isArray(data.steps)) return "";
+    if (!data) return "";
     let outputText = "";
-    for (const step of data.steps) {
-      if (step && step.type === "model_output" && Array.isArray(step.content)) {
-        for (const block of step.content) {
-          if (block && block.type === "text" && typeof block.text === "string") {
-            outputText += block.text;
+
+    if (Array.isArray(data.steps)) {
+      for (const step of data.steps) {
+        if (step && step.type === "model_output" && Array.isArray(step.content)) {
+          for (const block of step.content) {
+            if (block && block.type === "text" && typeof block.text === "string") {
+              outputText += block.text;
+            }
           }
         }
       }
+    } else if (Array.isArray(data.outputs)) {
+      for (const output of data.outputs) {
+        if (output && output.type === "text" && typeof output.text === "string") {
+          outputText += output.text;
+        }
+      }
     }
+
     return outputText.trim();
   }
 
@@ -208,7 +217,6 @@
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Api-Revision": API_REVISION,
         "x-goog-api-key": apiKey,
       },
       body: JSON.stringify(payload),
