@@ -6,7 +6,7 @@
   const MODELS = [
     {
       id: "gemini-3.8-flash",
-      label: "Gemini 3.8 Flash (Balanced — Recommended)",
+      label: "Gemini 3.8 Flash (Recommended)",
     },
     {
       id: "gemini-3.5-flash-lite",
@@ -18,7 +18,7 @@
     },
     {
       id: "gemini-4-hydrogen",
-      label: "Gemini 4 Hydrogen (Latest Reasoning)",
+      label: "Gemini 4 Hydrogen (Latest)",
     },
   ];
 

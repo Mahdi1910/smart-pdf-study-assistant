@@ -4,8 +4,10 @@
   const StudyApp = (global.StudyApp = global.StudyApp || {});
 
   const state = {
-    currentView: "study",
+    currentView: "study", // "study" | "settings"
+    stage: "upload", // "upload" | "ready" | "loading" | "result"
     selectedFile: null,
+    selectedFileLabel: "",
     cachedUpload: null, // { fileName, fileSize, resourceName, uri }
     isGenerating: false,
     abortController: null,
@@ -52,6 +54,29 @@
 
     el("nav-settings-btn").classList.toggle("is-active", !isStudy);
     el("nav-settings-btn").setAttribute("aria-pressed", String(!isStudy));
+
+    // Only show setup banner on Study view when API key is missing
+    const banner = el("api-setup-banner");
+    if (banner) {
+      banner.hidden = !isStudy || Boolean(getApiKey());
+    }
+  }
+
+  function setStage(stageName) {
+    state.stage = stageName;
+    const isUpload = stageName === "upload";
+
+    el("stage-upload").hidden = !isUpload;
+    el("stage-studio").hidden = isUpload;
+
+    el("canvas-file-card-wrap").hidden = stageName !== "ready";
+    el("summary-loading-state").hidden = stageName !== "loading";
+    el("summary-result-wrap").hidden = stageName !== "result";
+
+    const studioCanvas = el("studio-drop-canvas");
+    if (studioCanvas) {
+      studioCanvas.style.justifyContent = stageName === "result" ? "flex-start" : "center";
+    }
   }
 
   function populateModels() {
@@ -70,13 +95,26 @@
     }
   }
 
-  function populatePresetsDropdown() {
+  function summarizePromptHint(preset) {
+    const clean = (preset.prompt || "")
+      .replace(/[*_`#>]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (clean.length <= 68) return clean;
+    return clean.slice(0, 65) + "...";
+  }
+
+  function populatePresetsUi() {
     const select = el("preset-select");
+    const cardsContainer = el("preset-cards-list");
     const allPresets = StudyApp.presets.getAll();
     const selectedId = StudyApp.presets.getSelectedPresetId();
+
     select.textContent = "";
+    cardsContainer.textContent = "";
 
     for (const preset of allPresets) {
+      // Sync hidden select
       const option = global.document.createElement("option");
       option.value = preset.id;
       option.textContent = preset.name;
@@ -84,6 +122,44 @@
         option.selected = true;
       }
       select.appendChild(option);
+
+      // Render iLovePDF-style clickable radio card
+      const isSelected = preset.id === selectedId;
+      const cardBtn = global.document.createElement("button");
+      cardBtn.type = "button";
+      cardBtn.className = "option-card" + (isSelected ? " is-selected" : "");
+      cardBtn.setAttribute("role", "radio");
+      cardBtn.setAttribute("aria-checked", String(isSelected));
+      cardBtn.dataset.presetId = preset.id;
+
+      const radio = global.document.createElement("span");
+      radio.className = "option-radio";
+      radio.setAttribute("aria-hidden", "true");
+
+      const textWrap = global.document.createElement("span");
+      textWrap.className = "option-card-text";
+
+      const title = global.document.createElement("span");
+      title.className = "option-card-title";
+      title.textContent = preset.name;
+
+      const desc = global.document.createElement("span");
+      desc.className = "option-card-desc";
+      desc.textContent = summarizePromptHint(preset);
+
+      textWrap.appendChild(title);
+      textWrap.appendChild(desc);
+
+      cardBtn.appendChild(radio);
+      cardBtn.appendChild(textWrap);
+
+      cardBtn.addEventListener("click", () => {
+        StudyApp.presets.setSelectedPresetId(preset.id);
+        populatePresetsUi();
+        renderSettingsPresetsList();
+      });
+
+      cardsContainer.appendChild(cardBtn);
     }
 
     updatePresetPreview();
@@ -125,18 +201,18 @@
 
       const useBtn = global.document.createElement("button");
       useBtn.type = "button";
-      useBtn.className = "btn btn-secondary btn-compact";
+      useBtn.className = "btn-outline btn-compact";
       useBtn.textContent = preset.id === activeId ? "Active" : "Use";
       useBtn.disabled = preset.id === activeId;
       useBtn.addEventListener("click", () => {
         StudyApp.presets.setSelectedPresetId(preset.id);
-        populatePresetsDropdown();
+        populatePresetsUi();
         renderSettingsPresetsList();
       });
 
       const editBtn = global.document.createElement("button");
       editBtn.type = "button";
-      editBtn.className = "btn btn-secondary btn-compact";
+      editBtn.className = "btn-outline btn-compact";
       editBtn.textContent = "Edit";
       editBtn.addEventListener("click", () => {
         startEditingPreset(preset);
@@ -144,7 +220,7 @@
 
       const deleteBtn = global.document.createElement("button");
       deleteBtn.type = "button";
-      deleteBtn.className = "btn btn-danger-outline btn-compact";
+      deleteBtn.className = "btn-ghost-danger btn-compact";
       deleteBtn.textContent = "Delete";
       deleteBtn.disabled = all.length <= 1;
       deleteBtn.addEventListener("click", () => {
@@ -153,11 +229,11 @@
           if (el("preset-edit-id").value === preset.id) {
             resetPresetForm();
           }
-          populatePresetsDropdown();
+          populatePresetsUi();
           renderSettingsPresetsList();
-          showFieldStatus(el("preset-form-status"), "Preset deleted.", "success");
+          showAlert(el("preset-form-status"), "Preset deleted.", "success");
         } catch (err) {
-          showFieldStatus(el("preset-form-status"), err.message, "error");
+          showAlert(el("preset-form-status"), err.message, "error");
         }
       });
 
@@ -193,39 +269,32 @@
     el("cancel-edit-preset-btn").hidden = true;
   }
 
-  function showFieldStatus(targetEl, message, type) {
+  function showAlert(targetEl, message, type) {
     if (!targetEl) return;
     targetEl.textContent = message;
-    targetEl.className = "field-status" + (type ? " is-" + type : "");
+    targetEl.className = "inline-alert" + (type ? " is-" + type : "");
     targetEl.hidden = false;
   }
 
-  function showStudyStatus(message, type) {
-    const box = el("study-status-box");
-    box.textContent = message;
-    box.className = "status-banner" + (type ? " is-" + type : "");
-    box.hidden = false;
-  }
-
-  function hideStudyStatus() {
-    const box = el("study-status-box");
-    box.hidden = true;
-    box.textContent = "";
+  function hideAlert(targetEl) {
+    if (!targetEl) return;
+    targetEl.hidden = true;
+    targetEl.textContent = "";
   }
 
   function handleSelectedFile(file) {
-    const errorEl = el("file-error-msg");
-    errorEl.hidden = true;
-    hideStudyStatus();
+    hideAlert(el("file-error-msg"));
+    hideAlert(el("study-status-box"));
 
     const check = StudyApp.pdf.validateFile(file);
     if (!check.valid) {
-      errorEl.textContent = check.error;
-      errorEl.hidden = false;
+      showAlert(el("file-error-msg"), check.error, "error");
+      if (state.stage !== "upload") {
+        showAlert(el("study-status-box"), check.error, "error");
+      }
       return;
     }
 
-    // Clear previous cached Gemini Files API URI when switching PDFs
     if (state.cachedUpload && state.cachedUpload.resourceName) {
       const apiKey = getApiKey();
       StudyApp.gemini.deleteFileFromFilesApi({
@@ -235,11 +304,14 @@
     }
 
     state.selectedFile = file;
+    state.selectedFileLabel = check.sizeLabel;
     state.cachedUpload = null;
+    state.lastRawMarkdown = "";
 
     el("file-name-text").textContent = check.fileName;
     el("file-size-text").textContent = check.sizeLabel;
-    el("file-info-bar").hidden = false;
+    setGenerateButtonLabel("Generate Summary");
+    setStage("ready");
   }
 
   function clearSelectedFile() {
@@ -251,44 +323,51 @@
       });
     }
     state.selectedFile = null;
+    state.selectedFileLabel = "";
     state.cachedUpload = null;
+    state.lastRawMarkdown = "";
     el("pdf-file-input").value = "";
-    el("file-info-bar").hidden = true;
-    el("file-error-msg").hidden = true;
+    hideAlert(el("study-status-box"));
+    hideAlert(el("file-error-msg"));
+    setGenerateButtonLabel("Generate Summary");
+    setStage("upload");
+  }
+
+  function setGenerateButtonLabel(labelText) {
+    const btn = el("generate-btn");
+    const span = btn.querySelector("span:first-child");
+    if (span) {
+      span.textContent = labelText;
+    }
   }
 
   function setLoadingState(loading, statusText) {
     state.isGenerating = loading;
     el("generate-btn").disabled = loading;
-    el("generate-btn").textContent = loading ? "Generating…" : "Generate Summary";
     el("cancel-btn").hidden = !loading;
     el("clear-pdf-btn").disabled = loading;
 
     if (loading) {
-      el("summary-empty-state").hidden = true;
-      el("summary-output").hidden = true;
-      el("copy-summary-btn").hidden = true;
-      el("summary-loading-state").hidden = false;
+      setGenerateButtonLabel("Generating…");
       el("summary-loading-text").textContent = statusText || "Working on your PDF…";
-    } else {
-      el("summary-loading-state").hidden = true;
+      setStage("loading");
     }
   }
 
   async function handleGenerateSummary() {
     if (state.isGenerating) return;
-    hideStudyStatus();
+    hideAlert(el("study-status-box"));
 
     const apiKey = getApiKey();
     if (!apiKey) {
       syncApiKeyUi();
-      showStudyStatus("Please enter and save your Gemini API key first.", "warning");
+      showAlert(el("study-status-box"), "Please save your Gemini API key at the top first.", "warning");
       el("setup-api-key").focus();
       return;
     }
 
     if (!state.selectedFile) {
-      showStudyStatus("Please upload a PDF file first.", "warning");
+      setStage("upload");
       return;
     }
 
@@ -335,29 +414,31 @@
       });
 
       state.lastRawMarkdown = markdownSummary;
-      const outputEl = el("summary-output");
-      StudyApp.renderer.renderMarkdown(outputEl, markdownSummary);
+      StudyApp.renderer.renderMarkdown(el("summary-output"), markdownSummary);
+      el("summary-meta").textContent = `${state.selectedFile.name} • ${modelId} • ${preset.name}`;
 
       setLoadingState(false);
-      el("summary-empty-state").hidden = true;
-      outputEl.hidden = false;
-      el("copy-summary-btn").hidden = false;
-      el("summary-meta").textContent = `${state.selectedFile.name} • ${modelId} • ${preset.name}`;
-      el("summary-meta").hidden = false;
-      showStudyStatus("Summary generated successfully.", "success");
+      setGenerateButtonLabel("Regenerate Summary");
+      setStage("result");
+      showAlert(el("study-status-box"), "Summary ready.", "success");
     } catch (err) {
       setLoadingState(false);
       if (state.lastRawMarkdown) {
-        el("summary-output").hidden = false;
-        el("copy-summary-btn").hidden = false;
+        setGenerateButtonLabel("Regenerate Summary");
+        setStage("result");
       } else {
-        el("summary-empty-state").hidden = false;
+        setGenerateButtonLabel("Generate Summary");
+        setStage("ready");
       }
 
       if (err && err.name === "AbortError") {
-        showStudyStatus("Summary generation was cancelled.", "warning");
+        showAlert(el("study-status-box"), "Summary generation cancelled.", "warning");
       } else {
-        showStudyStatus(err.message || "Something went wrong while generating the summary.", "error");
+        showAlert(
+          el("study-status-box"),
+          err.message || "Something went wrong while generating the summary.",
+          "error"
+        );
       }
     } finally {
       state.abortController = null;
@@ -370,10 +451,29 @@
     buttonEl.textContent = isHidden ? "Hide" : "Show";
   }
 
+  function bindDropTarget(targetEl) {
+    if (!targetEl) return;
+    targetEl.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      targetEl.classList.add("is-dragover");
+    });
+    targetEl.addEventListener("dragleave", () => {
+      targetEl.classList.remove("is-dragover");
+    });
+    targetEl.addEventListener("drop", (event) => {
+      event.preventDefault();
+      targetEl.classList.remove("is-dragover");
+      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      if (file) handleSelectedFile(file);
+    });
+  }
+
   function bindEvents() {
     el("nav-study-btn").addEventListener("click", () => switchView("study"));
+    el("brand-home-btn").addEventListener("click", () => switchView("study"));
     el("nav-settings-btn").addEventListener("click", () => switchView("settings"));
     el("manage-presets-link").addEventListener("click", () => switchView("settings"));
+    el("back-to-study-btn").addEventListener("click", () => switchView("study"));
 
     // Setup Banner (Option A)
     el("setup-toggle-key-btn").addEventListener("click", () => {
@@ -383,38 +483,32 @@
     el("setup-key-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const errEl = el("setup-key-error");
-      const value = el("setup-api-key").value;
-      if (!saveApiKey(value)) {
-        errEl.textContent = "Please paste a non-empty Gemini API key.";
-        errEl.hidden = false;
+      if (!saveApiKey(el("setup-api-key").value)) {
+        showAlert(errEl, "Please paste a non-empty Gemini API key.", "error");
         el("setup-api-key").focus();
         return;
       }
-      errEl.hidden = true;
+      hideAlert(errEl);
       el("setup-api-key").value = "";
       syncApiKeyUi();
-      showStudyStatus("API key saved locally. You can upload a PDF now.", "success");
     });
 
-    // PDF File Input & Drag-and-Drop
+    // PDF Upload + Drag-and-Drop
     el("pdf-file-input").addEventListener("change", (event) => {
       const file = event.target.files && event.target.files[0];
       if (file) handleSelectedFile(file);
     });
+    bindDropTarget(el("drop-zone"));
+    bindDropTarget(el("studio-drop-canvas"));
 
-    const dropZone = el("drop-zone");
-    dropZone.addEventListener("dragover", (event) => {
-      event.preventDefault();
-      dropZone.classList.add("is-dragover");
-    });
-    dropZone.addEventListener("dragleave", () => {
-      dropZone.classList.remove("is-dragover");
-    });
-    dropZone.addEventListener("drop", (event) => {
-      event.preventDefault();
-      dropZone.classList.remove("is-dragover");
-      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-      if (file) handleSelectedFile(file);
+    // Keyboard activation for <label role="button">
+    global.document.querySelectorAll('label[role="button"]').forEach((lbl) => {
+      lbl.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          el("pdf-file-input").click();
+        }
+      });
     });
 
     el("clear-pdf-btn").addEventListener("click", clearSelectedFile);
@@ -422,12 +516,6 @@
     // Model & Preset Selectors
     el("model-select").addEventListener("change", (event) => {
       StudyApp.presets.setSelectedModel(event.target.value);
-    });
-
-    el("preset-select").addEventListener("change", (event) => {
-      StudyApp.presets.setSelectedPresetId(event.target.value);
-      updatePresetPreview();
-      renderSettingsPresetsList();
     });
 
     // Generate, Cancel & Copy
@@ -448,7 +536,7 @@
           btn.textContent = "Copy Markdown";
         }, 1800);
       } catch (_err) {
-        showStudyStatus("Could not copy automatically. Please select and copy the text.", "warning");
+        showAlert(el("study-status-box"), "Could not copy automatically. Please copy manually.", "warning");
       }
     });
 
@@ -461,18 +549,18 @@
       event.preventDefault();
       const statusEl = el("settings-key-status");
       if (!saveApiKey(el("settings-api-key").value)) {
-        showFieldStatus(statusEl, "Please enter a valid non-empty Gemini API key.", "error");
+        showAlert(statusEl, "Please enter a valid non-empty Gemini API key.", "error");
         return;
       }
       syncApiKeyUi();
-      showFieldStatus(statusEl, "API key saved in local browser storage.", "success");
+      showAlert(statusEl, "API key saved in local browser storage.", "success");
     });
 
     el("clear-key-btn").addEventListener("click", () => {
       StudyApp.storage.remove(StudyApp.storage.KEYS.API_KEY);
       el("settings-api-key").value = "";
       syncApiKeyUi();
-      showFieldStatus(el("settings-key-status"), "Saved API key cleared.", "success");
+      showAlert(el("settings-key-status"), "Saved API key cleared.", "success");
     });
 
     // Settings Presets Form
@@ -490,29 +578,29 @@
         });
         StudyApp.presets.setSelectedPresetId(saved.id);
         resetPresetForm();
-        populatePresetsDropdown();
+        populatePresetsUi();
         renderSettingsPresetsList();
-        showFieldStatus(
+        showAlert(
           statusEl,
           (editId ? "Updated preset: " : "Created preset: ") + saved.name,
           "success"
         );
       } catch (err) {
-        showFieldStatus(statusEl, err.message, "error");
+        showAlert(statusEl, err.message, "error");
       }
     });
 
     el("cancel-edit-preset-btn").addEventListener("click", () => {
       resetPresetForm();
-      el("preset-form-status").hidden = true;
+      hideAlert(el("preset-form-status"));
     });
 
     el("reset-presets-btn").addEventListener("click", () => {
       StudyApp.presets.resetDefaults();
       resetPresetForm();
-      populatePresetsDropdown();
+      populatePresetsUi();
       renderSettingsPresetsList();
-      showFieldStatus(
+      showAlert(
         el("preset-form-status"),
         "Built-in presets restored (custom presets kept).",
         "success"
@@ -523,8 +611,9 @@
   function init() {
     syncApiKeyUi();
     populateModels();
-    populatePresetsDropdown();
+    populatePresetsUi();
     renderSettingsPresetsList();
+    setStage("upload");
     bindEvents();
   }
 

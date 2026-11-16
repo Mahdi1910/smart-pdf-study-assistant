@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smart PDF Study Assistant</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%237c1d23'/><text x='16' y='22' text-anchor='middle' font-family='Arial,sans-serif' font-size='16' font-weight='bold' fill='white'>S</text></svg>">
+  <title>SmartPDF Study Assistant</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23e5322d'/><text x='16' y='22' text-anchor='middle' font-family='Arial,sans-serif' font-size='16' font-weight='bold' fill='white'>S</text></svg>">
   <link rel="stylesheet" href="css/styles.css">
   <script defer src="vendor/marked.min.js"></script>
   <script defer src="vendor/purify.min.js"></script>
@@ -18,52 +18,63 @@
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <div class="brand">
-        <h1>Smart PDF Study Assistant</h1>
-        <p class="subtitle">Upload a lecture PDF and generate a structured study summary with Gemini AI.</p>
+  <header class="top-navbar">
+    <div class="navbar-inner">
+      <div class="navbar-left">
+        <button type="button" id="brand-home-btn" class="brand-logo" aria-label="Go to Summarize PDF">
+          <span class="brand-mark" aria-hidden="true">PDF</span>
+          <span class="brand-name">Smart<span class="brand-accent">PDF</span></span>
+        </button>
+
+        <nav class="primary-nav" aria-label="Study tools">
+          <button
+            type="button"
+            id="nav-study-btn"
+            class="nav-link is-active"
+            aria-pressed="true"
+          >
+            SUMMARIZE PDF
+          </button>
+          <span class="nav-soon" title="Coming in upcoming steps">QUIZZES &bull; FLASHCARDS (SOON)</span>
+        </nav>
       </div>
 
-      <nav class="main-nav" aria-label="Primary views">
-        <button
-          type="button"
-          id="nav-study-btn"
-          class="nav-btn is-active"
-          aria-pressed="true"
-        >
-          Study
-        </button>
+      <div class="navbar-right">
         <button
           type="button"
           id="nav-settings-btn"
-          class="nav-btn"
+          class="nav-settings-btn"
           aria-pressed="false"
         >
           Settings
         </button>
-      </nav>
+      </div>
     </div>
   </header>
 
-  <main id="main-content" class="container main-content">
-    <!-- Option A: First-time / Missing API Key Inline Setup Banner -->
+  <main id="main-content" class="app-main">
+    <!-- Hidden file input used by both Landing button and Change PDF button -->
+    <input
+      type="file"
+      id="pdf-file-input"
+      class="visually-hidden"
+      accept=".pdf,application/pdf"
+    >
+
+    <!-- Option A: First-Time / Missing API Key Inline Setup Notice -->
     <section
       id="api-setup-banner"
-      class="card setup-banner"
+      class="setup-strip-wrap"
       aria-labelledby="setup-banner-title"
       hidden
     >
-      <div class="setup-banner-header">
-        <h2 id="setup-banner-title">No Gemini API Key Detected</h2>
-        <p class="muted-text">
-          Paste your Gemini API key to start summarizing PDFs. Your key is saved only in this browser's local storage.
-        </p>
-      </div>
-
-      <form id="setup-key-form" class="setup-key-form" novalidate>
-        <div class="field-group setup-key-field">
-          <label for="setup-api-key">Gemini API Key</label>
+      <div class="setup-strip">
+        <div class="setup-strip-copy">
+          <h2 id="setup-banner-title">No Gemini API Key Detected</h2>
+          <p>Paste your Gemini API key below to start. Stored only in this browser's local storage.</p>
+        </div>
+        <form id="setup-key-form" class="setup-key-form" novalidate>
+          <label for="setup-api-key" class="visually-hidden">Gemini API Key</label>
           <div class="input-with-toggle">
             <input
               type="password"
@@ -71,249 +82,290 @@
               name="apiKey"
               autocomplete="off"
               spellcheck="false"
-              placeholder="Paste your Gemini API key (AIza...)"
+              placeholder="Paste Gemini API key (AIza...)"
               required
             >
             <button
               type="button"
               id="setup-toggle-key-btn"
-              class="btn btn-secondary btn-compact"
+              class="btn-outline btn-compact"
               aria-label="Show or hide API key"
             >
               Show
             </button>
           </div>
-        </div>
-        <button type="submit" class="btn btn-primary">Save Key</button>
-      </form>
-      <p id="setup-key-error" class="field-error" role="alert" hidden></p>
+          <button type="submit" class="btn-red btn-compact">Save Key</button>
+        </form>
+        <p id="setup-key-error" class="inline-alert is-error" role="alert" hidden></p>
+      </div>
     </section>
 
     <!-- Study Workspace View -->
-    <section id="study-view" aria-label="Study Workspace">
-      <div class="workspace-grid">
-        <!-- Left/Top Controls Column -->
-        <div class="controls-column">
-          <section class="card" aria-labelledby="upload-heading">
-            <h2 id="upload-heading">1. Upload Study PDF</h2>
-            <p class="helper-text">PDF files only (up to 2 GB via Gemini Files API).</p>
+    <section id="study-view" class="study-view" aria-label="Summarize Study PDF">
+      <!-- STAGE 1: Clean iLovePDF-style Upload Landing -->
+      <div id="stage-upload" class="upload-stage">
+        <div id="drop-zone" class="upload-hero">
+          <h1>Summarize Study PDF</h1>
+          <p class="upload-subtitle">
+            Upload your lecture slides, class notes, or textbook chapter and turn it into a clear study summary.
+          </p>
 
-            <div id="drop-zone" class="drop-zone">
-              <label for="pdf-file-input" class="drop-zone-label">
-                <span class="drop-zone-title">Choose a PDF file or drag and drop it here</span>
-                <span class="drop-zone-hint">Lecture slides, class notes, or textbook chapters (.pdf)</span>
-              </label>
-              <input
-                type="file"
-                id="pdf-file-input"
-                class="visually-hidden"
-                accept=".pdf,application/pdf"
-              >
-            </div>
+          <div class="upload-cta-wrap">
+            <label for="pdf-file-input" id="select-pdf-btn" class="hero-upload-btn" tabindex="0" role="button">
+              Select PDF file
+            </label>
+          </div>
 
-            <div id="file-info-bar" class="file-info-bar" hidden>
-              <div class="file-meta">
-                <strong id="file-name-text" class="file-name"></strong>
-                <span id="file-size-text" class="file-size"></span>
+          <p class="upload-drop-hint">or drop PDF here (PDF files only, up to 2 GB via Gemini Files API)</p>
+          <p id="file-error-msg" class="inline-alert is-error upload-error" role="alert" hidden></p>
+        </div>
+      </div>
+
+      <!-- STAGE 2 & 3: Two-Part Studio (Canvas Left + Options Sidebar Right) -->
+      <div id="stage-studio" class="studio-layout" hidden>
+        <!-- Left/Center Main Canvas -->
+        <div class="studio-canvas" id="studio-drop-canvas">
+          <!-- Selected PDF Card (before summary generated) -->
+          <div id="canvas-file-card-wrap" class="canvas-center-wrap">
+            <div class="pdf-file-card">
+              <div class="pdf-paper-preview" aria-hidden="true">
+                <span class="pdf-corner-fold"></span>
+                <span class="pdf-badge-tag">PDF</span>
+                <div class="pdf-mock-lines">
+                  <span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
               </div>
-              <button type="button" id="clear-pdf-btn" class="btn btn-secondary btn-compact">
-                Clear PDF
-              </button>
+              <div class="pdf-card-meta">
+                <strong id="file-name-text" class="pdf-card-name"></strong>
+                <span id="file-size-text" class="pdf-card-size"></span>
+              </div>
+              <div class="pdf-card-actions">
+                <label for="pdf-file-input" class="btn-outline btn-compact" role="button" tabindex="0">
+                  Change PDF
+                </label>
+                <button type="button" id="clear-pdf-btn" class="btn-ghost-danger btn-compact">
+                  Remove
+                </button>
+              </div>
             </div>
+          </div>
 
-            <p id="file-error-msg" class="field-error" role="alert" hidden></p>
-          </section>
-
-          <section class="card" aria-labelledby="config-heading">
-            <h2 id="config-heading">2. Choose Model &amp; Study Preset</h2>
-
-            <div class="field-group">
-              <label for="model-select">Gemini Model</label>
-              <select id="model-select"></select>
+          <!-- Loading Card -->
+          <div id="summary-loading-state" class="canvas-center-wrap" hidden>
+            <div class="loading-card">
+              <span class="spinner" aria-hidden="true"></span>
+              <h2 class="loading-title">Processing your study PDF</h2>
+              <p id="summary-loading-text" class="loading-sub">Preparing upload…</p>
             </div>
+          </div>
 
-            <div class="field-group">
-              <div class="label-row">
-                <label for="preset-select">Study Preset (System Instruction + Prompt)</label>
+          <!-- Rendered Markdown Study Summary Document -->
+          <div id="summary-result-wrap" class="summary-result-wrap" hidden>
+            <div class="summary-paper">
+              <div class="summary-paper-bar">
+                <div class="summary-paper-info">
+                  <span class="summary-pill">Study Summary</span>
+                  <span id="summary-meta" class="summary-meta-text"></span>
+                </div>
+                <div class="summary-paper-actions">
+                  <button type="button" id="copy-summary-btn" class="btn-outline btn-compact">
+                    Copy Markdown
+                  </button>
+                  <label for="pdf-file-input" class="btn-outline btn-compact" role="button" tabindex="0">
+                    New PDF
+                  </label>
+                </div>
+              </div>
+              <article id="summary-output" class="markdown-body"></article>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Sidebar (Study Options + Bottom Red Action Button) -->
+        <aside class="studio-sidebar" aria-label="Study Options">
+          <div class="sidebar-header">
+            <h2>Study Options</h2>
+          </div>
+
+          <div class="sidebar-body">
+            <div class="sidebar-section">
+              <div class="sidebar-label-row">
+                <span class="sidebar-label">Study Preset</span>
                 <button type="button" id="manage-presets-link" class="link-btn">
                   Edit in Settings
                 </button>
               </div>
-              <select id="preset-select"></select>
+
+              <!-- Clickable Radio Cards matching iLovePDF's Option Cards -->
+              <div id="preset-cards-list" class="option-cards" role="radiogroup" aria-label="Study Preset"></div>
+
+              <!-- Hidden synced select for accessibility/compatibility -->
+              <select id="preset-select" class="visually-hidden" aria-hidden="true" tabindex="-1"></select>
+
+              <details class="preset-preview">
+                <summary>View selected prompt details</summary>
+                <div class="preview-body">
+                  <div class="preview-block">
+                    <h3>System Instruction</h3>
+                    <p id="preview-system-text"></p>
+                  </div>
+                  <div class="preview-block">
+                    <h3>Prompt</h3>
+                    <pre id="preview-prompt-text"></pre>
+                  </div>
+                </div>
+              </details>
             </div>
 
-            <details class="preset-preview">
-              <summary>View selected System Instruction &amp; Prompt</summary>
-              <div class="preview-body">
-                <div class="preview-block">
-                  <h3>System Instruction</h3>
-                  <p id="preview-system-text"></p>
-                </div>
-                <div class="preview-block">
-                  <h3>Prompt</h3>
-                  <pre id="preview-prompt-text"></pre>
-                </div>
-              </div>
-            </details>
-
-            <div class="action-row">
-              <button type="button" id="generate-btn" class="btn btn-primary">
-                Generate Summary
-              </button>
-              <button type="button" id="cancel-btn" class="btn btn-secondary" hidden>
-                Cancel
-              </button>
+            <div class="sidebar-section">
+              <label for="model-select" class="sidebar-label">Gemini Model</label>
+              <select id="model-select" class="sidebar-select"></select>
             </div>
 
             <div
               id="study-status-box"
-              class="status-banner"
+              class="inline-alert"
               aria-live="polite"
               hidden
             ></div>
-          </section>
-        </div>
+          </div>
 
-        <!-- Right/Bottom Output Column -->
-        <section class="card output-card" aria-labelledby="summary-heading">
-          <div class="output-header">
-            <div>
-              <h2 id="summary-heading">3. Study Summary</h2>
-              <p id="summary-meta" class="helper-text" hidden></p>
-            </div>
-            <button type="button" id="copy-summary-btn" class="btn btn-secondary btn-compact" hidden>
-              Copy Markdown
+          <div class="sidebar-footer">
+            <button type="button" id="generate-btn" class="btn-red btn-cta-full">
+              <span>Generate Summary</span>
+              <span class="cta-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+            <button type="button" id="cancel-btn" class="btn-outline btn-cancel-full" hidden>
+              Cancel Request
             </button>
           </div>
-
-          <div id="summary-empty-state" class="empty-state">
-            <p class="empty-title">No summary generated yet</p>
-            <p class="muted-text">
-              Upload a PDF file, choose a Gemini model and study preset, then click <strong>Generate Summary</strong>.
-            </p>
-          </div>
-
-          <div id="summary-loading-state" class="loading-state" hidden>
-            <span class="spinner" aria-hidden="true"></span>
-            <p id="summary-loading-text">Working on your PDF…</p>
-          </div>
-
-          <article id="summary-output" class="markdown-body" hidden></article>
-        </section>
+        </aside>
       </div>
     </section>
 
     <!-- Settings View -->
-    <section id="settings-view" aria-label="Settings" hidden>
-      <div class="settings-grid">
-        <!-- API Key Settings -->
-        <section class="card" aria-labelledby="settings-api-heading">
-          <h2 id="settings-api-heading">Gemini API Key</h2>
-          <p class="helper-text">
-            Saved locally in your browser (<code>localStorage</code>). Never committed to GitHub.
-          </p>
+    <section id="settings-view" class="settings-view" aria-label="Settings" hidden>
+      <div class="settings-container">
+        <div class="settings-top-row">
+          <div>
+            <h1>Settings</h1>
+            <p class="muted-text">Manage your Gemini API key and customize study presets.</p>
+          </div>
+          <button type="button" id="back-to-study-btn" class="btn-outline">
+            &larr; Back to Summarize PDF
+          </button>
+        </div>
 
-          <form id="settings-key-form" novalidate>
-            <div class="field-group">
-              <label for="settings-api-key">API Key</label>
-              <div class="input-with-toggle">
-                <input
-                  type="password"
-                  id="settings-api-key"
-                  autocomplete="off"
-                  spellcheck="false"
-                  placeholder="Enter your Gemini API key"
-                >
-                <button
-                  type="button"
-                  id="settings-toggle-key-btn"
-                  class="btn btn-secondary btn-compact"
-                  aria-label="Show or hide API key"
-                >
-                  Show
+        <div class="settings-grid">
+          <!-- API Key Card -->
+          <section class="settings-card" aria-labelledby="settings-api-heading">
+            <h2 id="settings-api-heading">Gemini API Key</h2>
+            <p class="helper-text">
+              Saved locally in your browser (<code>localStorage</code>). Never uploaded to GitHub.
+            </p>
+
+            <form id="settings-key-form" novalidate>
+              <div class="field-group">
+                <label for="settings-api-key">API Key</label>
+                <div class="input-with-toggle">
+                  <input
+                    type="password"
+                    id="settings-api-key"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Enter your Gemini API key"
+                  >
+                  <button
+                    type="button"
+                    id="settings-toggle-key-btn"
+                    class="btn-outline btn-compact"
+                    aria-label="Show or hide API key"
+                  >
+                    Show
+                  </button>
+                </div>
+              </div>
+
+              <div class="action-row">
+                <button type="submit" class="btn-red btn-compact">Save API Key</button>
+                <button type="button" id="clear-key-btn" class="btn-ghost-danger btn-compact">
+                  Clear Key
                 </button>
               </div>
-            </div>
+              <p id="settings-key-status" class="inline-alert" aria-live="polite" hidden></p>
+            </form>
+          </section>
 
-            <div class="action-row">
-              <button type="submit" class="btn btn-primary">Save API Key</button>
-              <button type="button" id="clear-key-btn" class="btn btn-danger-outline">
-                Clear Key
-              </button>
-            </div>
-            <p id="settings-key-status" class="field-status" aria-live="polite" hidden></p>
-          </form>
-        </section>
-
-        <!-- Presets Manager -->
-        <section class="card" aria-labelledby="settings-presets-heading">
-          <div class="output-header">
-            <div>
-              <h2 id="settings-presets-heading">Combined Study Presets</h2>
-              <p class="helper-text">Create, edit, or delete presets used on the Study page.</p>
-            </div>
-            <button type="button" id="reset-presets-btn" class="btn btn-secondary btn-compact">
-              Reset Defaults
-            </button>
-          </div>
-
-          <ul id="presets-list" class="presets-list"></ul>
-
-          <hr class="divider">
-
-          <form id="preset-form" novalidate>
-            <h3 id="preset-form-heading">Add New Preset</h3>
-            <input type="hidden" id="preset-edit-id" value="">
-
-            <div class="field-group">
-              <label for="preset-name-input">Preset Name</label>
-              <input
-                type="text"
-                id="preset-name-input"
-                placeholder="e.g., Computer Science Exam Notes"
-                required
-              >
-            </div>
-
-            <div class="field-group">
-              <label for="preset-system-input">System Instruction</label>
-              <textarea
-                id="preset-system-input"
-                rows="3"
-                placeholder="Describe how Gemini should behave (role, rules, accuracy)..."
-                required
-              ></textarea>
-            </div>
-
-            <div class="field-group">
-              <label for="preset-prompt-input">Prompt</label>
-              <textarea
-                id="preset-prompt-input"
-                rows="4"
-                placeholder="Describe what sections and structure the summary should have..."
-                required
-              ></textarea>
-            </div>
-
-            <div class="action-row">
-              <button type="submit" id="save-preset-btn" class="btn btn-primary">
-                Save Preset
-              </button>
-              <button type="button" id="cancel-edit-preset-btn" class="btn btn-secondary" hidden>
-                Cancel Edit
+          <!-- Combined Presets Manager -->
+          <section class="settings-card" aria-labelledby="settings-presets-heading">
+            <div class="settings-card-header">
+              <div>
+                <h2 id="settings-presets-heading">Combined Study Presets</h2>
+                <p class="helper-text">Each preset pairs a System Instruction with a Summary Prompt.</p>
+              </div>
+              <button type="button" id="reset-presets-btn" class="btn-outline btn-compact">
+                Reset Defaults
               </button>
             </div>
 
-            <p id="preset-form-status" class="field-status" aria-live="polite" hidden></p>
-          </form>
-        </section>
+            <ul id="presets-list" class="presets-list"></ul>
+
+            <hr class="divider">
+
+            <form id="preset-form" novalidate>
+              <h3 id="preset-form-heading">Add New Preset</h3>
+              <input type="hidden" id="preset-edit-id" value="">
+
+              <div class="field-group">
+                <label for="preset-name-input">Preset Name</label>
+                <input
+                  type="text"
+                  id="preset-name-input"
+                  placeholder="e.g., Computer Science Exam Notes"
+                  required
+                >
+              </div>
+
+              <div class="field-group">
+                <label for="preset-system-input">System Instruction</label>
+                <textarea
+                  id="preset-system-input"
+                  rows="3"
+                  placeholder="Describe how Gemini should behave (role, rules, accuracy)..."
+                  required
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label for="preset-prompt-input">Prompt</label>
+                <textarea
+                  id="preset-prompt-input"
+                  rows="4"
+                  placeholder="Describe the sections and style you want in the summary..."
+                  required
+                ></textarea>
+              </div>
+
+              <div class="action-row">
+                <button type="submit" id="save-preset-btn" class="btn-red btn-compact">
+                  Save Preset
+                </button>
+                <button type="button" id="cancel-edit-preset-btn" class="btn-outline btn-compact" hidden>
+                  Cancel Edit
+                </button>
+              </div>
+
+              <p id="preset-form-status" class="inline-alert" aria-live="polite" hidden></p>
+            </form>
+          </section>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>Smart PDF Study Assistant &bull; Step 1</span>
+    <div class="footer-inner">
+      <span>&copy; SmartPDF Study Assistant &bull; Step 1</span>
       <span>Salahaddin University – Erbil &bull; College of Science (CS &amp; IT)</span>
     </div>
   </footer>
