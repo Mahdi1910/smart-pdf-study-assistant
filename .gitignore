@@ -15,3 +15,6 @@ Thumbs.db
 # Dependencies & build output (if used later)
 node_modules/
 dist/
+
+# Playwright temporary logs
+.playwright-mcp/
