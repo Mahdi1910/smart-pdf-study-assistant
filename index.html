@@ -35,7 +35,15 @@
           >
             SUMMARIZE PDF
           </button>
-          <span class="nav-soon" title="Coming in upcoming steps">QUIZZES &bull; FLASHCARDS (SOON)</span>
+          <button
+            type="button"
+            id="nav-quiz-btn"
+            class="nav-link"
+            aria-pressed="false"
+          >
+            QUIZZES (MCQ)
+          </button>
+          <span class="nav-soon" title="Coming in upcoming steps">FLASHCARDS (SOON)</span>
         </nav>
       </div>
 
@@ -105,8 +113,8 @@
       <!-- STAGE 1: Clean iLovePDF-style Upload Landing -->
       <div id="stage-upload" class="upload-stage">
         <div id="drop-zone" class="upload-hero">
-          <h1>Summarize Study PDF</h1>
-          <p class="upload-subtitle">
+          <h1 id="hero-title">Summarize Study PDF</h1>
+          <p id="hero-subtitle" class="upload-subtitle">
             Upload your lecture slides, class notes, or textbook chapter and turn it into a clear study summary.
           </p>
 
@@ -116,7 +124,7 @@
             </label>
           </div>
 
-          <p class="upload-drop-hint">or drop PDF here (PDF files only, up to 2 GB via Gemini Files API)</p>
+          <p class="upload-drop-hint">or drop PDF here (PDF only, up to 50 MB / 1,000 pages)</p>
           <p id="file-error-msg" class="inline-alert is-error upload-error" role="alert" hidden></p>
         </div>
       </div>
@@ -179,12 +187,43 @@
               <article id="summary-output" class="markdown-body"></article>
             </div>
           </div>
+
+          <!-- Rendered Scrollable MCQ Quiz Exam -->
+          <div id="quiz-result-wrap" class="summary-result-wrap quiz-result-wrap" hidden>
+            <div class="summary-paper quiz-paper">
+              <div class="summary-paper-bar">
+                <div class="summary-paper-info">
+                  <span id="quiz-title-pill" class="summary-pill">MCQ Quiz</span>
+                  <span id="quiz-meta" class="summary-meta-text"></span>
+                </div>
+                <div class="summary-paper-actions">
+                  <button type="button" id="retake-quiz-btn" class="btn-outline btn-compact" hidden>
+                    Retake Quiz
+                  </button>
+                  <label for="pdf-file-input" class="btn-outline btn-compact" role="button" tabindex="0">
+                    New PDF
+                  </label>
+                </div>
+              </div>
+
+              <div id="quiz-score-banner" class="quiz-score-banner" aria-live="polite" hidden></div>
+
+              <div id="quiz-questions-list" class="quiz-questions-list"></div>
+
+              <div id="quiz-submit-bar" class="quiz-submit-bar">
+                <span id="quiz-progress-text" class="quiz-progress-text">Answered 0 of 10</span>
+                <button type="button" id="submit-quiz-btn" class="btn-red">
+                  Submit Quiz
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Right Sidebar (Study Options + Bottom Red Action Button) -->
         <aside class="studio-sidebar" aria-label="Study Options">
           <div class="sidebar-header">
-            <h2>Study Options</h2>
+            <h2 id="sidebar-options-title">Study Options</h2>
           </div>
 
           <div class="sidebar-body">
@@ -217,9 +256,44 @@
               </details>
             </div>
 
+            <div id="quiz-count-section" class="sidebar-section" hidden>
+              <label for="quiz-count-select" class="sidebar-label">Number of Questions</label>
+              <select id="quiz-count-select" class="sidebar-select">
+                <option value="5">5 Questions</option>
+                <option value="10" selected>10 Questions</option>
+                <option value="15">15 Questions</option>
+                <option value="20">20 Questions</option>
+                <option value="max">Max (Extract all possible)</option>
+              </select>
+            </div>
+
             <div class="sidebar-section">
               <label for="model-select" class="sidebar-label">Gemini Model</label>
               <select id="model-select" class="sidebar-select"></select>
+            </div>
+
+            <div class="sidebar-section">
+              <div class="sidebar-label-row">
+                <label for="studio-base-url" class="sidebar-label">Gemini Base URL</label>
+                <button type="button" id="studio-reset-base-url-btn" class="link-btn">
+                  Reset
+                </button>
+              </div>
+              <input
+                type="url"
+                id="studio-base-url"
+                class="sidebar-input"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="https://generativelanguage.googleapis.com"
+                value="https://generativelanguage.googleapis.com"
+              >
+              <div class="sidebar-mode-row">
+                <span id="studio-upload-mode-note" class="sidebar-note">Upload: v1beta Files API</span>
+                <button type="button" id="studio-upload-settings-link" class="link-btn">
+                  Change in Settings
+                </button>
+              </div>
             </div>
 
             <div
@@ -294,6 +368,42 @@
               </div>
               <p id="settings-key-status" class="inline-alert" aria-live="polite" hidden></p>
             </form>
+
+            <hr class="divider">
+
+            <div class="settings-subsection">
+              <h3>API Endpoint &amp; PDF Upload</h3>
+              <div class="field-group">
+                <label for="settings-base-url">Gemini Base URL</label>
+                <div class="input-with-toggle">
+                  <input
+                    type="url"
+                    id="settings-base-url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="https://generativelanguage.googleapis.com"
+                    value="https://generativelanguage.googleapis.com"
+                  >
+                  <button
+                    type="button"
+                    id="reset-base-url-btn"
+                    class="btn-outline btn-compact"
+                  >
+                    Reset Default
+                  </button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="settings-upload-method">PDF Upload Method</label>
+                <select id="settings-upload-method" class="sidebar-select">
+                  <option value="files_api">v1beta Files API (Recommended — up to 50 MB / 1,000 pages)</option>
+                  <option value="inline">Inline Base64 Upload (Direct in request)</option>
+                </select>
+              </div>
+
+              <p id="settings-connection-status" class="inline-alert" aria-live="polite" hidden></p>
+            </div>
           </section>
 
           <!-- Combined Presets Manager -->
@@ -301,10 +411,31 @@
             <div class="settings-card-header">
               <div>
                 <h2 id="settings-presets-heading">Combined Study Presets</h2>
-                <p class="helper-text">Each preset pairs a System Instruction with a Summary Prompt.</p>
+                <p class="helper-text">Each preset pairs a System Instruction with a prompt.</p>
               </div>
               <button type="button" id="reset-presets-btn" class="btn-outline btn-compact">
                 Reset Defaults
+              </button>
+            </div>
+
+            <div class="presets-tabs" role="tablist" aria-label="Preset categories">
+              <button
+                type="button"
+                id="presets-tab-summary"
+                class="presets-tab-btn is-active"
+                role="tab"
+                aria-selected="true"
+              >
+                Summary Presets
+              </button>
+              <button
+                type="button"
+                id="presets-tab-mcq"
+                class="presets-tab-btn"
+                role="tab"
+                aria-selected="false"
+              >
+                MCQ Quiz Presets
               </button>
             </div>
 
