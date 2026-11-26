@@ -38,7 +38,7 @@
       if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
         return DEFAULT_BASE_URL;
       }
-      return trimmed;
+      return parsed.origin + parsed.pathname.replace(/\/+$/, "");
     } catch (_err) {
       return DEFAULT_BASE_URL;
     }

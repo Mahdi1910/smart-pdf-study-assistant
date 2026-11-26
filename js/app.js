@@ -63,6 +63,19 @@
     }
   }
 
+  function isValidBaseUrlInput(rawUrl) {
+    const trimmed = typeof rawUrl === "string" ? rawUrl.trim() : "";
+    if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
+      return false;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch (_err) {
+      return false;
+    }
+  }
+
   function updateBaseUrl(rawUrl) {
     const prevBaseUrl = StudyApp.presets.getBaseUrl();
     const nextBaseUrl = StudyApp.presets.setBaseUrl(rawUrl);
@@ -505,6 +518,14 @@
   }
 
   function handleSelectedFile(file) {
+    if (state.isGenerating) {
+      showAlert(
+        el("study-status-box"),
+        "Please cancel the current request before loading a new PDF.",
+        "warning"
+      );
+      return;
+    }
     hideAlert(el("file-error-msg"));
     hideAlert(el("study-status-box"));
 
@@ -860,10 +881,32 @@
     }
 
     const studioBaseInput = el("studio-base-url");
-    const baseUrl = updateBaseUrl(studioBaseInput ? studioBaseInput.value : StudyApp.presets.getBaseUrl());
+    const rawStudioBaseUrl = studioBaseInput ? studioBaseInput.value : StudyApp.presets.getBaseUrl();
+    const wasInvalidBaseUrl =
+      typeof rawStudioBaseUrl === "string" &&
+      rawStudioBaseUrl.trim().length > 0 &&
+      !isValidBaseUrlInput(rawStudioBaseUrl);
+    const baseUrl = updateBaseUrl(rawStudioBaseUrl);
     const uploadMethod = StudyApp.presets.getUploadMethod();
     const isInline = uploadMethod === StudyApp.presets.UPLOAD_METHODS.INLINE;
     const isQuiz = state.studyMode === "quiz";
+
+    if (isInline && state.selectedFile.size > StudyApp.pdf.MAX_INLINE_PDF_BYTES) {
+      showAlert(
+        el("study-status-box"),
+        "This PDF is larger than 20 MB. Please switch PDF Upload Method to v1beta Files API in Settings (supports up to 50 MB).",
+        "warning"
+      );
+      return;
+    }
+
+    if (wasInvalidBaseUrl) {
+      showAlert(
+        el("study-status-box"),
+        "Invalid Base URL. Reset to the default Google Gemini URL (" + baseUrl + ").",
+        "warning"
+      );
+    }
 
     const modelId = el("model-select").value || StudyApp.presets.DEFAULT_MODEL_ID;
     const api = getPresetsApiForMode(state.studyMode);
@@ -1011,7 +1054,9 @@
     if (!targetEl) return;
     targetEl.addEventListener("dragover", (event) => {
       event.preventDefault();
-      targetEl.classList.add("is-dragover");
+      if (!state.isGenerating) {
+        targetEl.classList.add("is-dragover");
+      }
     });
     targetEl.addEventListener("dragleave", () => {
       targetEl.classList.remove("is-dragover");
@@ -1019,6 +1064,14 @@
     targetEl.addEventListener("drop", (event) => {
       event.preventDefault();
       targetEl.classList.remove("is-dragover");
+      if (state.isGenerating) {
+        showAlert(
+          el("study-status-box"),
+          "Please cancel the current request before loading a new PDF.",
+          "warning"
+        );
+        return;
+      }
       const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
       if (file) handleSelectedFile(file);
     });
@@ -1061,7 +1114,11 @@
     // PDF Upload + Drag-and-Drop
     el("pdf-file-input").addEventListener("change", (event) => {
       const file = event.target.files && event.target.files[0];
-      if (file) handleSelectedFile(file);
+      if (!file) return;
+      if (state.isGenerating) {
+        event.target.value = "";
+      }
+      handleSelectedFile(file);
     });
     bindDropTarget(el("drop-zone"));
     bindDropTarget(el("studio-drop-canvas"));
@@ -1088,11 +1145,23 @@
     });
 
     el("studio-base-url").addEventListener("change", (event) => {
-      updateBaseUrl(event.target.value);
+      const raw = event.target.value;
+      const wasInvalid = raw.trim().length > 0 && !isValidBaseUrlInput(raw);
+      const saved = updateBaseUrl(raw);
+      if (wasInvalid) {
+        showAlert(
+          el("study-status-box"),
+          "Invalid Base URL. Reset to the default Google Gemini URL (" + saved + ").",
+          "warning"
+        );
+      } else {
+        hideAlert(el("study-status-box"));
+      }
     });
 
     el("studio-reset-base-url-btn").addEventListener("click", () => {
       updateBaseUrl(StudyApp.presets.DEFAULT_BASE_URL);
+      hideAlert(el("study-status-box"));
     });
 
     // Generate, Cancel, Copy & Quiz Actions
@@ -1145,8 +1214,18 @@
 
     // Settings Base URL & Upload Method
     el("settings-base-url").addEventListener("change", (event) => {
-      const saved = updateBaseUrl(event.target.value);
-      showAlert(el("settings-connection-status"), "Base URL saved: " + saved, "success");
+      const raw = event.target.value;
+      const wasInvalid = raw.trim().length > 0 && !isValidBaseUrlInput(raw);
+      const saved = updateBaseUrl(raw);
+      if (wasInvalid) {
+        showAlert(
+          el("settings-connection-status"),
+          "Invalid Base URL. Reset to the default Google Gemini URL: " + saved,
+          "warning"
+        );
+      } else {
+        showAlert(el("settings-connection-status"), "Base URL saved: " + saved, "success");
+      }
     });
 
     el("reset-base-url-btn").addEventListener("click", () => {

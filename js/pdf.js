@@ -4,6 +4,7 @@
   const StudyApp = (global.StudyApp = global.StudyApp || {});
 
   const MAX_PDF_BYTES = 50 * 1024 * 1024; // 50 MB Gemini PDF limit
+  const MAX_INLINE_PDF_BYTES = 20 * 1024 * 1024; // 20 MB Gemini inline request limit
 
   function formatBytes(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -93,6 +94,7 @@
 
   StudyApp.pdf = {
     MAX_PDF_BYTES,
+    MAX_INLINE_PDF_BYTES,
     formatBytes,
     validateFile,
     fileToBase64,

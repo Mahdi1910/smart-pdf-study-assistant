@@ -144,7 +144,7 @@
     return all.find((p) => p.id === id) || all[0];
   }
 
-  function save({ id, name, systemInstruction, prompt }) {
+  function save({ id, name, systemInstruction, prompt } = {}) {
     const cleanName = (name || "").trim();
     const cleanSys = (systemInstruction || "").trim();
     const cleanPrompt = (prompt || "").trim();
@@ -245,7 +245,7 @@
       if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
         return DEFAULT_BASE_URL;
       }
-      return trimmed;
+      return parsed.origin + parsed.pathname.replace(/\/+$/, "");
     } catch (_err) {
       return DEFAULT_BASE_URL;
     }
@@ -319,7 +319,7 @@
     return all.find((p) => p.id === id) || all[0];
   }
 
-  function saveMcq({ id, name, systemInstruction, prompt }) {
+  function saveMcq({ id, name, systemInstruction, prompt } = {}) {
     const cleanName = (name || "").trim();
     const cleanSys = (systemInstruction || "").trim();
     const cleanPrompt = (prompt || "").trim();
