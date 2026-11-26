@@ -8,6 +8,11 @@
     SELECTED_MODEL: "spsa_selected_model",
     PRESETS: "spsa_presets",
     SELECTED_PRESET_ID: "spsa_selected_preset_id",
+    BASE_URL: "spsa_base_url",
+    UPLOAD_METHOD: "spsa_upload_method",
+    MCQ_PRESETS: "spsa_mcq_presets",
+    SELECTED_MCQ_PRESET_ID: "spsa_selected_mcq_preset_id",
+    MCQ_QUESTION_COUNT: "spsa_mcq_question_count",
   };
 
   function getString(key, fallback) {

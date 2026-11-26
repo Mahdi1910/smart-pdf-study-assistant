@@ -3,7 +3,7 @@
 
   const StudyApp = (global.StudyApp = global.StudyApp || {});
 
-  const MAX_PDF_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB Files API limit
+  const MAX_PDF_BYTES = 50 * 1024 * 1024; // 50 MB Gemini PDF limit
 
   function formatBytes(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -44,7 +44,7 @@
     if (file.size > MAX_PDF_BYTES) {
       return {
         valid: false,
-        error: "This PDF is larger than the 2 GB Gemini Files API limit.",
+        error: "This PDF is larger than the 50 MB Gemini PDF limit.",
       };
     }
 
@@ -57,9 +57,44 @@
     };
   }
 
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) {
+        reject(new Error("Please select a valid PDF file."));
+        return;
+      }
+      const ReaderCtor =
+        global.FileReader || (typeof FileReader !== "undefined" ? FileReader : null);
+      if (!ReaderCtor) {
+        reject(new Error("FileReader is not available in this environment."));
+        return;
+      }
+      const reader = new ReaderCtor();
+      reader.onload = () => {
+        const result = typeof reader.result === "string" ? reader.result : "";
+        const prefixMatch = /^data:[^;]*;base64,/i.exec(result);
+        if (prefixMatch) {
+          resolve(result.slice(prefixMatch[0].length));
+          return;
+        }
+        const commaIndex = result.indexOf(",");
+        if (commaIndex !== -1) {
+          resolve(result.slice(commaIndex + 1));
+          return;
+        }
+        reject(new Error("Failed to encode PDF file to Base64."));
+      };
+      reader.onerror = () => {
+        reject(reader.error || new Error("Failed to read the PDF file."));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   StudyApp.pdf = {
     MAX_PDF_BYTES,
     formatBytes,
     validateFile,
+    fileToBase64,
   };
 })(window);
